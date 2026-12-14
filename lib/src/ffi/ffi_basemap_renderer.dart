@@ -10,6 +10,7 @@ import '../cache_config.dart';
 import '../camera_conventions.dart';
 import 'maplibre_bindings.dart';
 import 'mln_library.dart';
+import 'runtime_gate.dart';
 
 // ABI constants from the vendored headers, kept local so the generated
 // bindings' enum shape doesn't matter (ffigen generates enums as ints).
@@ -176,7 +177,7 @@ class FfiBasemapRenderer implements BasemapRenderer {
 
   @override
   bool pumpWork() {
-    if (!isReady) return false;
+    if (!isReady || !MaplibreRuntimeGate.isOpen) return false;
     _pumpEvents();
     return _updateAvailable || _needsRepaint;
   }
@@ -346,7 +347,7 @@ class FfiBasemapRenderer implements BasemapRenderer {
 
   @override
   bool render(MapCamera camera) {
-    if (!isReady) return false;
+    if (!isReady || !MaplibreRuntimeGate.isOpen) return false;
     // Already rendered it (shown, or queued to show shortly): the settle
     // condition, same role as the channel era's sameCamera guard.
     final newestRendered = _pendingRenderedCameras.isNotEmpty
@@ -403,7 +404,7 @@ class FfiBasemapRenderer implements BasemapRenderer {
 
   @override
   bool tick() {
-    if (!isReady) return false;
+    if (!isReady || !MaplibreRuntimeGate.isOpen) return false;
     _pumpEvents();
     final decision = decideTick(
       updateAvailable: _updateAvailable,
@@ -551,7 +552,7 @@ class FfiBasemapRenderer implements BasemapRenderer {
   /// facade drives this on its slow timer — including after the last map
   /// disposed, when only its own runtime hold keeps the queue alive.
   static void pumpSharedRuntime() {
-    if (_sharedRuntime == nullptr) return;
+    if (_sharedRuntime == nullptr || !MaplibreRuntimeGate.isOpen) return;
     if (_liveByMap.isNotEmpty) {
       // Borrow a live renderer's pump so its timing stats stay honest.
       _liveByMap.values.first._pumpEvents();

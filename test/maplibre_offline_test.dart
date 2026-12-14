@@ -9,6 +9,14 @@ import 'package:latlong2/latlong.dart';
 /// Scripted [OfflineLink]: answers every command synchronously the way the
 /// native side would, records the call sequence, and lets tests push region
 /// status/error events by hand.
+/// A link whose native calls are missing, as in a release build that
+/// stripped them: every request throws as it's sent.
+class _MissingSymbolsLink extends FakeOfflineLink {
+  @override
+  void listRegions({required int requestId}) =>
+      throw ArgumentError("Failed to lookup symbol 'mln_x': symbol not found");
+}
+
 class FakeOfflineLink implements OfflineLink {
   FakeOfflineLink({this.failCreateForStyle});
 
@@ -336,6 +344,18 @@ void main() {
     );
     expect(link.log.where((l) => l.startsWith('delete:')), isEmpty);
   });
+
+  test(
+    'a request that throws as it is sent fails, and the pump stops',
+    () async {
+      final missing = _MissingSymbolsLink();
+      MaplibreOffline.debugLinkFactory = () => missing;
+
+      await expectLater(MaplibreOffline.listRegions(), throwsArgumentError);
+      // Not left pending: the link is let go, taking its pump timer with it.
+      expect(missing.disposed, isTrue);
+    },
+  );
 
   test('listRegions groups by metadata and sums statuses', () async {
     await createTallinn(styles: ['https://s/light', 'https://s/dark']);

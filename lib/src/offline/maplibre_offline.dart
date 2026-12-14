@@ -436,7 +436,16 @@ class MaplibreOffline {
     final requestId = ++_requestSeq;
     final completer = Completer<Object?>();
     _pendingRequests[requestId] = completer;
-    send(requestId, link);
+    try {
+      send(requestId, link);
+    } catch (error, stack) {
+      // Never sent (a missing native symbol, a closed runtime): no event
+      // will ever complete it, and left pending it would keep the pump
+      // timer running for good.
+      _pendingRequests.remove(requestId);
+      _maybeGoIdle();
+      return Future.error(error, stack);
+    }
     return completer.future.then((value) => value as T);
   }
 
